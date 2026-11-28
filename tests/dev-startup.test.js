@@ -95,11 +95,22 @@ test(
         recursive: true,
         filter: (path) => !bundles.includes(basename(path)),
       });
-      symlinkSync(
-        resolve('node_modules'),
-        join(directory, 'node_modules'),
-        'junction',
-      );
+      // Prefer a zero-copy link so the isolated startup still resolves its
+      // dependencies. Where the sandbox blocks link creation (junction/symlink
+      // returns EPERM/EACCES), copy node_modules instead so the same isolation
+      // and dependency resolution hold without weakening the test.
+      try {
+        symlinkSync(
+          resolve('node_modules'),
+          join(directory, 'node_modules'),
+          'junction',
+        );
+      } catch (error) {
+        if (!['EPERM', 'EACCES', 'ENOENT'].includes(error.code)) throw error;
+        cpSync(resolve('node_modules'), join(directory, 'node_modules'), {
+          recursive: true,
+        });
+      }
       writeFileSync(
         join(directory, '.env.local'),
         'SUPABASE_URL=https://example.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_local_test\nSUPABASE_SECRET_KEY=private-local-test\nAI_GATEWAY_API_KEY=private-gateway-test\n',
