@@ -3,13 +3,11 @@ import assert from 'node:assert/strict';
 import {
   mkdtempSync,
   cpSync,
-  symlinkSync,
   writeFileSync,
   readFileSync,
   rmSync,
   statSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { resolve, join, basename, dirname } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -18,8 +16,9 @@ test(
   'fresh local startup builds missing bundles, loads .env.local, and also starts without it',
   { timeout: 60000 },
   async () => {
-    const temporaryRoot = resolve(tmpdir());
-    const directory = mkdtempSync(join(temporaryRoot, 'prospecto-dev-'));
+    // Resolve dependencies from the parent without junctions or a node_modules copy.
+    const temporaryRoot = resolve();
+    const directory = mkdtempSync(join(temporaryRoot, '.prospecto-dev-'));
     const bundles = [
       'bootstrap.js',
       'auth-page.js',
@@ -95,11 +94,6 @@ test(
         recursive: true,
         filter: (path) => !bundles.includes(basename(path)),
       });
-      symlinkSync(
-        resolve('node_modules'),
-        join(directory, 'node_modules'),
-        'junction',
-      );
       writeFileSync(
         join(directory, '.env.local'),
         'SUPABASE_URL=https://example.supabase.co\nSUPABASE_PUBLISHABLE_KEY=sb_publishable_local_test\nSUPABASE_SECRET_KEY=private-local-test\nAI_GATEWAY_API_KEY=private-gateway-test\n',
@@ -139,9 +133,9 @@ test(
       );
     } finally {
       await stop();
-      // Only the uniquely created fixture beneath the OS temporary directory is removed.
+      // Only the uniquely created fixture beneath the project root is removed.
       assert.equal(dirname(resolve(directory)), temporaryRoot);
-      assert(basename(directory).startsWith('prospecto-dev-'));
+      assert(basename(directory).startsWith('.prospecto-dev-'));
       rmSync(directory, { recursive: true, force: true });
     }
   },

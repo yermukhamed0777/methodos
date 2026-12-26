@@ -155,7 +155,11 @@ test('coach produces a cleaned AI draft with references and no saved side effect
   assert.match(res.body.notice, /Nothing has been saved or submitted/);
 });
 
-test('an explicit recordId cannot make a pathway or directory an application target', async () => {
+test('an explicit recordId cannot make a pathway or directory an application target', async (t) => {
+  t.mock.timers.enable({
+    apis: ['Date'],
+    now: Date.parse('2026-11-25T12:00:00Z'),
+  });
   const pathway = {
     id: 'pathway-materials',
     kind: 'pathway',
